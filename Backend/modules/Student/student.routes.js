@@ -2,6 +2,8 @@ import { Router } from "express";
 import upload from "../../utils/upload.js";
 import { EditProfileDetails, getScholarshipTestforStudent, Getuser, handleLogin, handleStdProfile, Registeruser, resetPassword, sendOTPEmail, verifyOTP, googleAuth, getNotifications } from "./student.controller.js";
 import { authMiddleware } from "../../middleware/auth.js";
+import { requireSelfOrAdmin } from "../../middleware/requireRole.js";
+import { deleteAccount } from "./deleteAccount.controller.js";
 
 const studentRouter = Router();
 
@@ -9,9 +11,10 @@ studentRouter.get("/notifications", getNotifications);
 studentRouter.post("/register", Registeruser);
 studentRouter.post("/login", handleLogin);
 studentRouter.post("/google-auth", googleAuth);
-studentRouter.post("/std-profile-img", upload.single("image"), handleStdProfile);
-studentRouter.post("/edit-profile-details", EditProfileDetails);
-studentRouter.post("/get-student", Getuser);
+studentRouter.post("/std-profile-img", upload.single("image"), requireSelfOrAdmin, handleStdProfile);
+studentRouter.post("/edit-profile-details", requireSelfOrAdmin, EditProfileDetails);
+studentRouter.post("/get-student", requireSelfOrAdmin, Getuser);
+studentRouter.delete("/delete-account", authMiddleware, deleteAccount);
 
 studentRouter.post("/send-otp", sendOTPEmail);
 studentRouter.post("/verify-otp", verifyOTP);

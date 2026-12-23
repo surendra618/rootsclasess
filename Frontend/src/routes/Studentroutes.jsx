@@ -12,6 +12,7 @@ import CourseDetails from "../pages/Student/Course/CourseDetails";
 import PurchesCourses from "../components/Student/PurchesCourses";
 import TermsAndConditions from "../pages/TermsAndConditions";
 import PrivacyPolicy from "../pages/PrivacyPolicy";
+import DeleteAccount from "../pages/DeleteAccount";
 import TopicInfo from "../pages/Student/Course/Topicinfo";
 import About from "../pages/Student/About";
 import BatchEnrollment from "../pages/Student/BatchEnrollment";
@@ -256,6 +257,10 @@ const StudentRoutes = [
             {
                 path: "/privacy",
                 element: <PrivacyPolicy />
+            },
+            {
+                path: "/delete-account",
+                element: <DeleteAccount />
             }
         ]
     }

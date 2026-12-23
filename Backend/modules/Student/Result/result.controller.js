@@ -3,6 +3,7 @@ import scholarshipModel from "../Scholrship/scholarship.model.js";
 import { Result } from "./result.model.js";
 import User from "../student.model.js";
 import { EnrollTest } from "../enrollStudent/enrollTest.model.js";
+import { correctOptionIndex, HIDE_ANSWERS } from "../../Admin/CreateTest/answers.js";
 
 // export const submitTest = async (req, res) => {
 //   try {
@@ -223,46 +224,19 @@ export const submitTest = async (req, res) => {
     let obtainedMarks = 0;
     let totalMarks = 0;
     const formattedAnswers = [];
+    const breakdown = [];
 
     test.questions.forEach((q) => {
       totalMarks += q.marks;
-      const questionIdStr = q._id.toString();
-      const userAnswer = answers[questionIdStr];
-      
-      let isCorrect = false;
-      if (userAnswer !== undefined && q.options[Number(userAnswer)]) {
-        const selectedOption = q.options[Number(userAnswer)];
-        
-        // 1. Try plain string comparison (if both are strings)
-        if (typeof q.correctAnswer === 'string' && typeof selectedOption === 'string') {
-          if (q.correctAnswer.trim() === selectedOption.trim()) {
-            isCorrect = true;
-          }
-        }
-        
-        // 2. Try bilingual object comparison (if strings didn't match or were objects)
-        if (!isCorrect) {
-          const correctEng = q.correctAnswer?.english?.trim();
-          const selectedEng = selectedOption?.english?.trim();
-          
-          if (correctEng && selectedEng && correctEng === selectedEng) {
-            isCorrect = true;
-          } else {
-            const correctHindi = q.correctAnswer?.hindi?.trim();
-            const selectedHindi = selectedOption?.hindi?.trim();
-            if (correctHindi && selectedHindi && correctHindi === selectedHindi) {
-              isCorrect = true;
-            }
-          }
-        }
-      }
+      const userAnswer = answers[q._id.toString()];
+      const selectedAnswer = userAnswer === undefined || userAnswer === null ? null : Number(userAnswer);
+      const correctAnswer = correctOptionIndex(q);
+      const isCorrect = correctAnswer !== -1 && selectedAnswer === correctAnswer;
+      const marksAwarded = isCorrect ? q.marks : 0;
 
-      if (isCorrect) obtainedMarks += q.marks;
-      formattedAnswers.push({
-        questionId: q._id,
-        selectedAnswer: userAnswer !== undefined ? Number(userAnswer) : null,
-        isCorrect,
-      });
+      obtainedMarks += marksAwarded;
+      formattedAnswers.push({ questionId: q._id, selectedAnswer, isCorrect });
+      breakdown.push({ questionId: q._id, selectedAnswer, correctAnswer, isCorrect, marksAwarded });
     });
 
     const percentage = totalMarks > 0 ? (obtainedMarks / totalMarks) * 100 : 0;
@@ -278,7 +252,7 @@ export const submitTest = async (req, res) => {
 
     await existingAttempt.save();
 
-    return res.status(200).json({ success: true, message: "Test submitted successfully", data: existingAttempt });
+    return res.status(200).json({ success: true, message: "Test submitted successfully", data: existingAttempt, breakdown });
   } catch (error) {
     console.error("Error in submitTest:", error);
     return res.status(500).json({ success: false, message: error.message });
@@ -311,7 +285,7 @@ export const getStudentResults = async (req, res) => {
       });
     }
 
-    const results = await Result.find({ studentId }).populate('testId').sort({ createdAt: -1 });
+    const results = await Result.find({ studentId }).populate('testId', HIDE_ANSWERS).sort({ createdAt: -1 });
 
     res.status(200).json({
       success: true,

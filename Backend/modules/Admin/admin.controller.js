@@ -11,7 +11,6 @@ const generateToken = (id) => {
 export const AdminLogin = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    console.log("req.body............................", req.body)
 
     if (!email || !password) {
       return res.status(400).json({
@@ -22,7 +21,6 @@ export const AdminLogin = async (req, res, next) => {
     }
 
     const user = await User.findOne({ email }); 
-    console.log(user , "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm")
     if (!user) {
       return res.status(404).json({
         message: "Invalid email and password",
@@ -60,13 +58,14 @@ export const AdminLogin = async (req, res, next) => {
     }
 
     const token = generateToken(user._id);
+    const { password: _password, otp: _otp, ...safeUser } = user.toObject();
 
     return res.status(200).json({
       message: "Login successfully",
       error: false,
       success: true,
       token,
-      user,
+      user: safeUser,
     });
 
   } catch (error) {
@@ -76,7 +75,7 @@ export const AdminLogin = async (req, res, next) => {
 
 export const getAllStudent = async(req,res,next)=>{
     try {
-        const student = await User.find({role:"student"}).sort({ createdAt: -1 });
+        const student = await User.find({role:"student"}).select("-password -otp").sort({ createdAt: -1 });
 
         return res.status(200).json({
             message:"All student fatched Successfully",
@@ -109,7 +108,7 @@ export const toggleBanStudent = async (req, res, next) => {
         banReason: banReason || (isBanned ? "Account suspended by administrator" : ""),
       },
       { new: true }
-    );
+    ).select("-password -otp");
 
     if (!updatedUser) {
       return res.status(404).json({
@@ -132,11 +131,11 @@ export const toggleBanStudent = async (req, res, next) => {
 
 export const changeAdminPassword = async (req, res, next) => {
   try {
-    const { email, currentPassword, newPassword, confirmPassword } = req.body;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
 
-    if (!email || !newPassword) {
+    if (!currentPassword || !newPassword) {
       return res.status(400).json({
-        message: "Email and new password are required",
+        message: "Current password and new password are required",
         error: true,
         success: false
       });
@@ -150,24 +149,15 @@ export const changeAdminPassword = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
+    // Always the signed-in account: an email in the request is ignored.
+    const user = req.user;
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        message: "Current password is incorrect",
         error: true,
         success: false
       });
-    }
-
-    if (currentPassword) {
-      const isMatch = await bcrypt.compare(currentPassword, user.password);
-      if (!isMatch) {
-        return res.status(400).json({
-          message: "Current password is incorrect",
-          error: true,
-          success: false
-        });
-      }
     }
 
     const hash = await bcrypt.hash(newPassword, 10);

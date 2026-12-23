@@ -261,24 +261,30 @@ export const deleteQuestion = async (req, res) => {
 
 export const publishTest = async (req, res) => {
   try {
-    const { testId } = req.body;
+    // Without isPublished in the request this publishes, as it always has.
+    const { testId, isPublished = true } = req.body;
 
     const test = await Test.findByIdAndUpdate(
       testId,
-      { isPublished: true },
+      { isPublished: Boolean(isPublished) },
       { new: true }
     );
 
-    // ✅ Emit Notification to Students
-    emitNotification("students_room", "new_test_available", {
-      title: test.title,
-      duration: test.duration,
-      totalMarks: test.totalMarks
-    });
+    if (!test) {
+      return res.status(404).json({ success: false, message: "Test not found" });
+    }
+
+    if (test.isPublished) {
+      emitNotification("students_room", "new_test_available", {
+        title: test.title,
+        duration: test.duration,
+        totalMarks: test.totalMarks
+      });
+    }
 
     res.json({
       success: true,
-      message: "Test published",
+      message: test.isPublished ? "Test published" : "Test unpublished",
       data: test
     });
 

@@ -23,7 +23,8 @@ const Footer = () => {
     { name: "Educational Blogs", href: "/blog" },
     { name: "Contact Us", href: "/contact" },
     { name: "Terms & Conditions", href: "/termsandconditions" },
-    { name: "Privacy Policy", href: "/privacypolicy" }
+    { name: "Privacy Policy", href: "/privacypolicy" },
+    { name: "Delete Account", href: "/delete-account" }
   ];
 
   const socialLinks = [
