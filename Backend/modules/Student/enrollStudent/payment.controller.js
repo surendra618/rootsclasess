@@ -1,3 +1,4 @@
+import { HIDE_ANSWERS } from "../../Admin/CreateTest/answers.js";
 import crypto from "crypto";
 import razorpay from "../../../config/rozorpay.js";
 import { Course } from "../../instructor/createCourse/createCourse.model.js";
@@ -538,7 +539,7 @@ export const GetPurchasedTests = async (req, res, next) => {
     const enrollments = await EnrollTest.find({
       student: studentId,
       paymentStatus: "success"
-    }).populate("test");
+    }).populate("test", HIDE_ANSWERS);
 
     const user = await User.findById(studentId);
     const userPurchased = user?.purchasedTests || [];

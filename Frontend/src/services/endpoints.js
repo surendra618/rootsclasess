@@ -14,7 +14,8 @@ const api = {
         resetPassword:Base_Url+"/student/reset-password",
         getTestforStudent: Base_Url+"/student/get-testfor-student",
         googleAuth: Base_Url+"/student/google-auth",
-        notifications: Base_Url+"/student/notifications"
+        notifications: Base_Url+"/student/notifications",
+        deleteAccount: Base_Url+"/student/delete-account"
     },
     course:{
         getcourses:Base_Url+"/course/get_courses",

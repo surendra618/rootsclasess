@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from "jsonwebtoken";
 import cloudinary from "../../config/cloudinary.js";
@@ -8,9 +9,12 @@ import { Test } from '../Admin/CreateTest/createtest.model.js';
 import { Course } from '../instructor/createCourse/createCourse.model.js';
 import { EnrollStudent } from './enrollStudent/enrollStudent.model.js';
 import { validateEmail } from '../../utils/emailValidator.js';
+import { verifyFirebaseToken } from '../../utils/verifyFirebaseToken.js';
+import { HIDE_ANSWERS } from '../Admin/CreateTest/answers.js';
+import { EmailOtp } from './emailOtp.model.js';
 
-// In-memory store for verified registration emails (valid for 15 minutes)
-export const verifiedRegistrationEmails = new Map();
+// Never send these to a client.
+const HIDE_SECRETS = "-password -otp -expiredAt";
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -98,8 +102,7 @@ export const Registeruser = async (req, res) => {
       isEmailVerified: true
     });
 
-    // Clean up verified email state
-    verifiedRegistrationEmails.delete(cleanEmail);
+    await EmailOtp.deleteOne({ email: cleanEmail });
 
     const token = generateToken(user._id);
 
@@ -229,7 +232,7 @@ export const handleStdProfile = async (req, res) => {
       studentId,
       updateData,
       { new: true }
-    );
+    ).select(HIDE_SECRETS);
 
     return res.status(200).json({
       message: "Profile Updated successfully",
@@ -261,6 +264,7 @@ export const Getuser = async (req, res) => {
     }
 
     const user = await User.findById(studentId)
+      .select(HIDE_SECRETS)
       .populate({
         path: "enrolledCourses",
         populate: [
@@ -268,7 +272,7 @@ export const Getuser = async (req, res) => {
           { path: "instructor", select: "fullName email phone role profileImage" }
         ]
       })
-      .populate("purchasedTests");
+      .populate("purchasedTests", HIDE_ANSWERS);
 
     if (!user) {
       return res.status(404).json({
@@ -325,7 +329,7 @@ export const Getuser = async (req, res) => {
 };
 export const EditProfileDetails = async (req, res) => {
   try {
-    const { studentId, fullName, email, password, dateofBirth, gender, currentClass,
+    const { studentId, fullName, email, dateofBirth, gender, currentClass,
       interestedCourse, address, phone } = req.body;
     if (!studentId) {
       return res.status(400).json({
@@ -338,14 +342,13 @@ export const EditProfileDetails = async (req, res) => {
     const user = await User.findByIdAndUpdate(studentId, {
       fullName,
       email,
-      password,
       dateofBirth,
       gender,
       currentClass,
       interestedCourse,
       address,
       phone
-    }, { new: true });
+    }, { new: true }).select(HIDE_SECRETS);
     if (!user) {
       return res.status(404).json({
         message: "user not found",
@@ -373,11 +376,12 @@ export const EditProfileDetails = async (req, res) => {
 
 
 
-const otpStore = new Map();
+const OTP_MINUTES = 10;
+const RESET_MINUTES = 15;
+const MAX_OTP_ATTEMPTS = 5;
 
-const generateOTP = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-};
+const generateOTP = () => randomInt(100000, 1000000).toString();
+const minutesFromNow = (minutes) => new Date(Date.now() + minutes * 60 * 1000);
 
 // Send OTP endpoint
 export const sendOTPEmail = async (req, res) => {
@@ -404,10 +408,16 @@ export const sendOTPEmail = async (req, res) => {
 
     const otp = generateOTP();
 
-    otpStore.set(cleanEmail, {
-      otp: otp,
-      expiresAt: Date.now() + 10 * 60 * 1000 // 10 minutes
-    });
+    await EmailOtp.findOneAndUpdate(
+      { email: cleanEmail },
+      {
+        otpHash: await bcrypt.hash(otp, 10),
+        attempts: 0,
+        verified: false,
+        expiresAt: minutesFromNow(OTP_MINUTES)
+      },
+      { upsert: true }
+    );
 
     const emailSent = await sendOTP(cleanEmail, otp);
     if (!emailSent) {
@@ -443,34 +453,39 @@ export const verifyOTP = async (req, res) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const storedData = otpStore.get(cleanEmail);
 
-    if (!storedData) {
+    // Counts the attempt before checking it, so parallel guesses are counted too.
+    const stored = await EmailOtp.findOneAndUpdate(
+      { email: cleanEmail, otpHash: { $ne: null }, expiresAt: { $gt: new Date() } },
+      { $inc: { attempts: 1 } },
+      { new: true }
+    );
+
+    if (!stored) {
       return res.status(400).json({
         success: false,
-        message: 'OTP not found. Please request a new one.'
+        message: 'OTP not found or expired. Please request a new one.'
       });
     }
 
-    if (Date.now() > storedData.expiresAt) {
-      otpStore.delete(cleanEmail);
-      return res.status(400).json({
+    if (stored.attempts > MAX_OTP_ATTEMPTS) {
+      return res.status(429).json({
         success: false,
-        message: 'OTP has expired. Please request a new one.'
+        message: 'Too many wrong attempts. Please request a new OTP.'
       });
     }
 
-    // Check if OTP matches
-    if (storedData.otp !== otp.toString().trim()) {
+    if (!(await bcrypt.compare(otp.toString().trim(), stored.otpHash))) {
       return res.status(400).json({
         success: false,
         message: 'Invalid OTP'
       });
     }
 
-    // OTP is valid, delete it from store and mark email verified for 15 minutes
-    otpStore.delete(cleanEmail);
-    verifiedRegistrationEmails.set(cleanEmail, Date.now() + 15 * 60 * 1000);
+    stored.otpHash = null;
+    stored.verified = true;
+    stored.expiresAt = minutesFromNow(RESET_MINUTES);
+    await stored.save();
 
     return res.status(200).json({
       success: true,
@@ -503,15 +518,23 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    const otpData = otpStore.get(email);
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (otpData) {
+    // Uses up the verified OTP, so it allows one reset only.
+    const verifiedOtp = await EmailOtp.findOneAndDelete({
+      email: cleanEmail,
+      verified: true,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!verifiedOtp) {
       return res.status(400).json({
-        message: "OTP not verified yet",
+        success: false,
+        message: "Please verify the OTP sent to your email first",
       });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
       return res.status(400).json({
@@ -550,9 +573,9 @@ export const getScholarshipTestforStudent = async (req, res, next) => {
     const isTestAccount = student.email === "student@rootclasses.com" || student.email?.includes("test");
     if (isTestAccount) {
       // Test account gets full access to all mock tests regardless of publish state or class
-      tests = await Test.find().sort({ createdAt: -1 });
+      tests = await Test.find().select(HIDE_ANSWERS).sort({ createdAt: -1 });
     } else if (!student.currentClass || student.currentClass === "All") {
-      tests = await Test.find({ isPublished: true }).sort({ createdAt: -1 });
+      tests = await Test.find({ isPublished: true }).select(HIDE_ANSWERS).sort({ createdAt: -1 });
     } else {
       const classNum = student.currentClass ? String(student.currentClass).match(/\d+/) : null;
       const classPatterns = [student.currentClass, "All"];
@@ -566,11 +589,11 @@ export const getScholarshipTestforStudent = async (req, res, next) => {
           { category: { $in: [/^jee/i, /^neet/i, /^ssc/i, /^defense/i, /^nda/i] } }
         ],
         isPublished: true
-      }).sort({ createdAt: -1 });
+      }).select(HIDE_ANSWERS).sort({ createdAt: -1 });
     }
 
     if (!tests || tests.length === 0) {
-      tests = await Test.find().sort({ createdAt: -1 });
+      tests = await Test.find().select(HIDE_ANSWERS).sort({ createdAt: -1 });
     }
 
     return res.status(200).json({
@@ -585,37 +608,30 @@ export const getScholarshipTestforStudent = async (req, res, next) => {
 
 export const googleAuth = async (req, res) => {
   try {
-    const { credential, email: directEmail, fullName: directName, googleId: directGoogleId, profileImage, phone } = req.body;
+    const { idToken, phone } = req.body;
 
-    let email = directEmail;
-    let fullName = directName;
-    let googleId = directGoogleId;
-    let picture = profileImage;
-
-    // Decode Google JWT if passed
-    if (credential) {
-      try {
-        const parts = credential.split('.');
-        if (parts.length === 3) {
-          const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-          email = payload.email || email;
-          fullName = payload.name || fullName;
-          googleId = payload.sub || googleId;
-          picture = payload.picture || picture;
-        }
-      } catch (e) {
-        console.error("Error decoding Google credential JWT:", e);
-      }
-    }
-
-    if (!email) {
+    if (!idToken) {
       return res.status(400).json({
         success: false,
-        message: "Google email is required"
+        message: "Google sign-in token is required"
       });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    let payload;
+    try {
+      payload = await verifyFirebaseToken(idToken);
+    } catch (e) {
+      console.error("Google token rejected:", e.message);
+      return res.status(401).json({
+        success: false,
+        message: "Google sign-in could not be verified. Please try again."
+      });
+    }
+
+    const googleId = payload.sub;
+    const fullName = payload.name;
+    const picture = payload.picture;
+    const cleanEmail = payload.email.trim().toLowerCase();
 
     // Check if user already exists
     let user = await User.findOne({

@@ -3,6 +3,10 @@ import { Result } from '../Result/result.model.js';
 import User from '../student.model.js';
 import Scholarship from './scholarship.model.js';
 import { Test } from '../../Admin/CreateTest/createtest.model.js';
+import { HIDE_ANSWERS } from '../../Admin/CreateTest/answers.js';
+
+// Question ids only: enough to count them, without the text or the answers.
+const STUDENT_TEST_FIELDS = "title className category duration totalMarks questions._id";
 
 export const handleApplyScholarship = async (req, res) => {
     try {
@@ -367,7 +371,7 @@ export const getStudentScholarship = async (req, res, next) => {
 
         const scholarship = await Scholarship.findOne({
             studentId,
-        }).populate("assignedTest", "title className category duration totalMarks questions");
+        }).populate("assignedTest", STUDENT_TEST_FIELDS);
 
         if (!scholarship) {
             return res.status(200).json({
@@ -394,7 +398,7 @@ export const getScholarshipTest = async (req, res, next) => {
         
         let scholarship = null;
         if (studentId) {
-            scholarship = await Scholarship.findOne({ studentId }).populate("assignedTest", "title className category duration totalMarks questions");
+            scholarship = await Scholarship.findOne({ studentId }).populate("assignedTest", STUDENT_TEST_FIELDS);
         }
 
         let tests = [];
@@ -410,7 +414,7 @@ export const getScholarshipTest = async (req, res, next) => {
                     { category: { $regex: /scholarship/i } }
                 ]
             };
-            tests = await Test.find(query).sort({ createdAt: -1 });
+            tests = await Test.find(query).select(HIDE_ANSWERS).sort({ createdAt: -1 });
         }
 
         return res.status(200).json({
