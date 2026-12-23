@@ -38,14 +38,14 @@ export const Registeruser = async (req, res) => {
       otp
     } = req.body;
 
-    // ✅ Validation
+    // ✅ Validation (date of birth, gender and address are optional: the app
+    // does not ask for them at sign-up, students can add them in their profile)
     if (
-      !fullName || !email || !password || !dateofBirth ||
-      !gender || !currentClass || !interestedCourse ||
-      !address || !phone
+      !fullName || !email || !password ||
+      !currentClass || !interestedCourse || !phone
     ) {
       return res.status(400).json({
-        message: "All fields are required",
+        message: "Name, email, password, phone, class and course are required",
         error: true,
         success: false
       });
@@ -92,11 +92,11 @@ export const Registeruser = async (req, res) => {
       email: cleanEmail,
       password: hash,
       role: "student",
-      dateofBirth,
-      gender,
+      dateofBirth: dateofBirth || undefined,
+      gender: gender || undefined,
       currentClass,
       interestedCourse,
-      address,
+      address: address || undefined,
       phone,
       isBanned: false,
       isEmailVerified: true

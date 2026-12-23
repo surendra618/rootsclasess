@@ -18,6 +18,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import api from '../../services/adminendpoint';
+import { DEFAULT_PRIVACY } from '../../components/Constants/privacyPolicy';
 
 const DEFAULT_TERMS = {
   type: 'terms',
@@ -82,61 +83,6 @@ const DEFAULT_TERMS = {
       title: 'Governing Law & Legal Jurisdiction',
       tagline: 'Formal Arbitration & Resolution Framework',
       content: 'Any dispute, claim, or controversy arising out of admission, fee settlement, or academic services shall be governed by the laws of India and subject to the exclusive jurisdiction of courts situated in Ludhiana, Punjab.'
-    }
-  ]
-};
-
-const DEFAULT_PRIVACY = {
-  type: 'privacy',
-  title: 'Business Policies & Privacy',
-  subtitle: 'Commitment to transparent policies, secure data handling, non-refundable tuition guidelines, and prompt fulfillment at Roots Classes.',
-  badge: 'Institutional Privacy Standards',
-  effectiveDate: 'Updated for Session 2026–2027',
-  pdfUrl: '',
-  supportEmail: 'support@rootsclasses.com',
-  supportPhone: '+91 98765 43210',
-  campusAddress: 'Roots Classes Academic Tower, Ludhiana, Punjab, India',
-  highlights: [
-    { title: 'Zero Data Sharing', description: 'Student data is never sold or traded to 3rd party marketers.' },
-    { title: '7–10 Days Processing', description: 'Eligible verified refunds processed directly to original source.' },
-    { title: 'Encrypted Payments', description: 'All transactions processed via PCI-DSS compliant gateways.' }
-  ],
-  sections: [
-    {
-      number: '01',
-      title: 'Privacy Policy & Student Data Protection',
-      tagline: 'Personal Data Integrity, Storage & Usage',
-      content: 'At Roots Classes, we collect only essential information required to facilitate admissions, provide tailored academic mentoring, and maintain seamless institutional communication. We do not sell, rent, or trade personal data to any third-party marketing agencies.'
-    },
-    {
-      number: '02',
-      title: 'Fee Refund & Cancellation Policy',
-      tagline: 'Standard Guidelines for Course Admissions',
-      content: 'Fees once deposited are generally non-refundable and non-transferable after batch orientation. Rare exceptions are evaluated exclusively for verified medical emergencies or family relocation prior to batch start. Approved refunds are settled within 7 to 10 working days via original payment mode.'
-    },
-    {
-      number: '03',
-      title: 'Delivery, Shipping & Fulfillment Policy',
-      tagline: 'Digital Access & Campus Material Handover',
-      content: 'Roots Classes provides educational coaching services. No third-party physical goods parcel shipping is applicable. LMS access is provisioned within 24 hours of verified enrollment, and printed study modules are handed directly to students at our Ludhiana campus.'
-    },
-    {
-      number: '04',
-      title: 'Return & Exchange Policy',
-      tagline: 'Policy on Educational Services & Digital Content',
-      content: 'Because educational coaching and digital courses constitute non-tangible intellectual services, standard goods return policies do not apply. Any printed book with binding defects is exchanged immediately at the campus library.'
-    },
-    {
-      number: '05',
-      title: 'Data Security & Payment Processing',
-      tagline: '256-Bit SSL Encryption & RBI-Compliant Payment Gateways',
-      content: 'All digital fee transactions are processed through RBI-authorized, PCI-DSS compliant payment gateways. Roots Classes never stores sensitive card credentials or CVV numbers on our servers.'
-    },
-    {
-      number: '06',
-      title: 'Parental Consent & Academic Transparency',
-      tagline: 'Regular Academic Performance & Attendance Updates',
-      content: 'Parents and guardians are actively updated regarding student attendance, test results, and class performance via SMS, WhatsApp notifications, and parent-teacher meetings.'
     }
   ]
 };
