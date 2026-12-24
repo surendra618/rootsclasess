@@ -719,6 +719,7 @@ export const handleEditTopic = async (req, res) => {
       description,
       isPreviewFree,
       order,
+      duration,
       videoType,
       youtubeUrl
     } = req.body;
@@ -766,6 +767,8 @@ export const handleEditTopic = async (req, res) => {
     if (title) topic.title = title;
     if (description) topic.description = description;
     if (order) topic.order = order;
+    // Length of the video, in minutes
+    if (Number(duration) > 0) topic.duration = Math.max(1, Math.round(Number(duration)));
     if (isPreviewFree !== undefined) topic.isPreviewFree = isPreviewFree;
 
     let videoUrl = topic.videoUrl;
