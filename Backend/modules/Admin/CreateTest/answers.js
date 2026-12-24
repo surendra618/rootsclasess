@@ -11,13 +11,17 @@ const texts = (value) =>
  * Index of the correct option, or -1 when the saved answer matches none.
  *
  * Answers are normally saved as the option's text. Some imported questions hold
- * the option's position (0, 1, 2...) instead, so that is tried second.
+ * the option's position (0, 1, 2...) as a number instead. The type is checked
+ * first: with options ["1", "0"], the number 1 means "0" and the text "1"
+ * means "1".
  */
 export const correctOptionIndex = ({ options, correctAnswer }) => {
+  const isPosition = (n) => Number.isInteger(n) && n >= 0 && n < options.length;
+  if (typeof correctAnswer === "number" && isPosition(correctAnswer)) return correctAnswer;
+
   const answer = texts(correctAnswer);
   const byText = options.findIndex((option) => texts(option).some((text) => answer.includes(text)));
   if (byText !== -1) return byText;
 
-  const isPosition = /^\d+$/.test(answer[0] ?? "") && Number(answer[0]) < options.length;
-  return isPosition ? Number(answer[0]) : -1;
+  return /^\d+$/.test(answer[0] ?? "") && isPosition(Number(answer[0])) ? Number(answer[0]) : -1;
 };
